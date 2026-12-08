@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { readDb } from '@/lib/db';
-import { resolveProjectFile, classifyFile } from '@/lib/storage';
+import { resolveProjectFile, classifyFile, COVER_PREFIX } from '@/lib/storage';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -13,6 +13,7 @@ const path = await import('node:path');
  * - 普通文件：直接返回（下载）
  * - 文本/代码/图片/markdown：inline 展示
  * - 视频：支持 Range 请求，实现边下边播
+ * - .meta/ 下的封面图：仅允许图片，inline 返回（不参与项目文件列表）
  */
 export async function GET(req: Request, ctx: { params: Promise<{ path: string[] }> }) {
   const { path: segs } = await ctx.params;
@@ -21,6 +22,27 @@ export async function GET(req: Request, ctx: { params: Promise<{ path: string[] 
   }
   const projectId = segs[0];
   const relative = segs.slice(1).join('/');
+
+  // 封面等元数据文件：单独校验，避免被当成普通项目文件遍历
+  if (relative.startsWith('.meta/')) {
+    if (!relative.startsWith(COVER_PREFIX) || !/\.(png|jpe?g|gif|webp|avif|svg)$/i.test(relative)) {
+      return NextResponse.json({ error: '文件不存在' }, { status: 404 });
+    }
+    const project = readDb().projects.find((p) => p.id === projectId);
+    if (!project) return NextResponse.json({ error: '项目不存在' }, { status: 404 });
+    const abs = resolveProjectFile(projectId, relative);
+    if (!abs || !fs.existsSync(abs) || !fs.statSync(abs).isFile()) {
+      return NextResponse.json({ error: '文件不存在' }, { status: 404 });
+    }
+    const ext = path.extname(abs).toLowerCase();
+    return new NextResponse(fs.readFileSync(abs), {
+      headers: {
+        'Content-Type': contentTypeFor(ext, 'image'),
+        'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(path.basename(abs))}`,
+        'Cache-Control': 'public, max-age=3600',
+      },
+    });
+  }
 
   const db = readDb();
   const project = db.projects.find((p) => p.id === projectId);

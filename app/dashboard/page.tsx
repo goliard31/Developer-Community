@@ -53,49 +53,52 @@ export default async function DashboardPage() {
           </p>
         ) : (
           <div className="repo-panel mt-8">
-            <table className="file-table">
-              <thead>
-                <tr>
-                  <th style={{ width: '34%' }}>项目</th>
-                  <th>开发组</th>
-                  <th>文件</th>
-                  <th>大小</th>
-                  <th>更新时间</th>
-                  <th>操作</th>
-                </tr>
-              </thead>
-              <tbody>
-                {mine.map((p) => {
-                  const bytes = p.files.reduce((s, f) => s + f.size, 0);
-                  return (
-                    <tr key={p.id}>
-                      <td>
-                        <Link className="file-name" href={`/projects/${p.id}`}>
-                          {p.title}
-                        </Link>
-                        {p.pinned && <span className="badge badge--kind-video ml-2">置顶</span>}
-                      </td>
-                      <td>{getGroup(p.group)?.name ?? p.group}</td>
-                      <td className="file-meta">{p.files.length}</td>
-                      <td className="file-meta">{formatSize(bytes)}</td>
-                      <td className="file-meta">
-                        {new Date(p.updatedAt).toLocaleString('zh-CN')}
-                      </td>
-                      <td>
-                        <span className="flex gap-3">
-                          <Link className="file-name" href={`/upload?project=${p.id}`}>
-                            追加文件
-                          </Link>
+            {/* .table-scroll：卡片 overflow-hidden 会裁掉超宽表格最右的「操作」列 */}
+            <div className="table-scroll">
+              <table className="file-table file-table--compact">
+                <thead>
+                  <tr>
+                    <th style={{ width: '34%' }}>项目</th>
+                    <th>开发组</th>
+                    <th>文件</th>
+                    <th>大小</th>
+                    <th>更新时间</th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {mine.map((p) => {
+                    const bytes = p.files.reduce((s, f) => s + f.size, 0);
+                    return (
+                      <tr key={p.id}>
+                        <td>
                           <Link className="file-name" href={`/projects/${p.id}`}>
-                            查看
+                            {p.title}
                           </Link>
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                          {p.pinned && <span className="badge badge--kind-video ml-2">置顶</span>}
+                        </td>
+                        <td>{getGroup(p.group)?.name ?? p.group}</td>
+                        <td className="file-meta">{p.files.length}</td>
+                        <td className="file-meta">{formatSize(bytes)}</td>
+                        <td className="file-meta">
+                          {new Date(p.updatedAt).toLocaleString('zh-CN')}
+                        </td>
+                        <td>
+                          <span className="flex gap-3">
+                            <Link className="file-name" href={`/upload?project=${p.id}`}>
+                              追加文件
+                            </Link>
+                            <Link className="file-name" href={`/projects/${p.id}`}>
+                              查看
+                            </Link>
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
       </div>

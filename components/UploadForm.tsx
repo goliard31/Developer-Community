@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Icon } from './Icon';
+import { useToast } from './Toast';
 import { GROUPS } from '@/lib/groups';
 import { formatSize } from '@/lib/format';
 
@@ -22,6 +23,7 @@ export function UploadForm({
   existing?: Existing | null;
 }) {
   const router = useRouter();
+  const toast = useToast();
   const [title, setTitle] = useState('');
   const [group, setGroup] = useState(defaultGroup ?? 'project');
   const [description, setDescription] = useState('');
@@ -32,6 +34,7 @@ export function UploadForm({
   const [error, setError] = useState('');
   const [ok, setOk] = useState('');
   const [skipped, setSkipped] = useState<string[]>([]);
+  const [progress, setProgress] = useState(0);
   const folderRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -62,12 +65,36 @@ export function UploadForm({
     setPaths((prev) => prev.filter((_, idx) => idx !== i));
   }
 
+  /** XHR 上传，带真实进度条 */
+  function uploadWithProgress(url: string, form: FormData): Promise<Response> {
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', url);
+      xhr.upload.onprogress = (ev) => {
+        if (ev.lengthComputable) setProgress(Math.round((ev.loaded / ev.total) * 100));
+      };
+      xhr.onload = () => {
+        const body = xhr.responseText ?? '';
+        resolve(
+          new Response(body, {
+            status: xhr.status,
+            statusText: xhr.statusText,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+        );
+      };
+      xhr.onerror = () => reject(new Error('网络错误'));
+      xhr.send(form);
+    });
+  }
+
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError('');
     setOk('');
     setSkipped([]);
+    setProgress(0);
     try {
       const form = new FormData();
       if (!appending) {
@@ -79,27 +106,31 @@ export function UploadForm({
       files.forEach((f) => form.append('files', f));
       form.set('paths', JSON.stringify(paths));
 
-      const url = appending ? `/api/projects/${existing!.id}/files` : '/api/projects';
-      const res = await fetch(url, { method: 'POST', body: form });
+      const url = appending ? `/api/projects/${existing!.id}` : '/api/projects';
+      const res = await uploadWithProgress(url, form);
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.error ?? `上传失败（HTTP ${res.status}）`);
+        const msg = data.error ?? `上传失败（HTTP ${res.status}）`;
+        setError(msg);
+        toast.error(msg);
         if (Array.isArray(data.details)) setSkipped(data.details);
         return;
       }
       if (Array.isArray(data.skipped)) setSkipped(data.skipped);
-      setOk(
-        appending
-          ? `已追加 ${data.added ?? 0} 个文件到「${existing!.title}」`
-          : `项目「${data.project?.title ?? title}」已创建，共 ${data.project?.files ?? 0} 个文件`,
-      );
+      const msg = appending
+        ? `已追加 ${data.added ?? 0} 个文件到「${existing!.title}」`
+        : `项目「${data.project?.title ?? title}」已创建，共 ${data.project?.files ?? 0} 个文件`;
+      setOk(msg);
+      toast.success(msg);
       const target = appending ? `/projects/${existing!.id}` : `/projects/${data.project?.id ?? ''}`;
       router.push(target);
       router.refresh();
     } catch {
       setError('网络错误，请重试');
+      toast.error('网络错误，请重试');
     } finally {
       setBusy(false);
+      setProgress(0);
     }
   }
 
@@ -110,8 +141,7 @@ export function UploadForm({
           <span className="eyebrow">{appending ? '追加文件' : '上传项目'}</span>
           <h1 className="section__title">{appending ? `追加文件到「${existing!.title}」` : '上传项目'}</h1>
           <p className="section__sub">
-            支持代码、Markdown 图文、图片与视频。文件保存在本机 storage/projects/ 目录，
-            不会上传到外部服务器。
+            支持代码、Markdown 图文、图片与视频。上传后即可在网页中查看代码、图文与视频。
           </p>
         </div>
 
@@ -208,7 +238,9 @@ export function UploadForm({
 
           {files.length > 0 && (
             <div className="card overflow-hidden">
-              <table className="file-table">
+              {/* .table-scroll：卡片 overflow-hidden 会裁掉超宽路径列 */}
+              <div className="table-scroll">
+                <table className="file-table">
                 <thead>
                   <tr>
                     <th style={{ width: '60%' }}>路径</th>
@@ -233,7 +265,8 @@ export function UploadForm({
                     </tr>
                   ))}
                 </tbody>
-              </table>
+                </table>
+              </div>
               <div className="px-5 py-3 text-xs text-muted border-t border-line/40">
                 共 {files.length} 个文件 · {formatSize(total)}
               </div>
@@ -254,8 +287,20 @@ export function UploadForm({
           )}
           {ok && <p className="form-ok">{ok}</p>}
 
+          {busy && (
+            <div aria-live="polite">
+              <div className="progress">
+                <div className="progress__bar" style={{ width: `${progress}%` }} />
+              </div>
+              <span className="progress__label">
+                {progress < 100 ? `上传中 ${progress}%` : '服务器处理中…'}
+              </span>
+            </div>
+          )}
+
           <div className="flex flex-wrap gap-3">
             <button type="submit" className="btn btn--primary" disabled={busy || files.length === 0}>
+              {busy && <span className="btn__spinner" aria-hidden="true" />}
               <Icon name="upload" className="w-4 h-4" />
               {busy ? '上传中…' : appending ? '追加文件' : '创建项目'}
             </button>

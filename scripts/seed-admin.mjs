@@ -8,12 +8,13 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 
 const root = process.cwd();
-const dataDir = path.join(root, 'data');
+const dataDir = process.env.DATA_DIR ?? path.join(root, 'data');
 const dbPath = path.join(dataDir, 'db.json');
 
 const username = process.env.ADMIN_USERNAME ?? 'admin';
 const password = process.env.ADMIN_PASSWORD ?? 'abc123';
 const displayName = process.env.ADMIN_DISPLAY_NAME ?? '管理员';
+const email = process.env.ADMIN_EMAIL ?? 'admin@example.com';
 
 if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
 
@@ -40,13 +41,15 @@ const record = {
   id: idx >= 0 ? db.users[idx].id : 'u_' + crypto.randomBytes(8).toString('hex'),
   username,
   displayName,
+  email,
   passwordHash: hash(password, salt),
   salt,
   role: 'admin',
+  status: 'approved',
   createdAt: idx >= 0 ? db.users[idx].createdAt : new Date().toISOString(),
 };
 
-if (idx >= 0) db.users[idx] = record;
+if (idx >= 0) db.users[idx] = { ...db.users[idx], ...record };
 else db.users.push(record);
 
 const tmp = dbPath + '.tmp';

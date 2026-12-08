@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>社区项目站 · 运行框架图解</title>
+<style>
+  :root{
+    --bg:#f9f8fc; --card:#ffffff; --line:#e4ddf3; --ink:#333638; --muted:#6b7280;
+    --primary:#7b5fe2; --primary-dark:#4a3574; --primary-deep:#33254f;
+    --accent-blue:#28abe2; --accent-green:#4ba458; --accent-orange:#f15c22; --accent-yellow:#fff470;
+    --mono:"Fira Code",Monaco,"Cascadia Code","SF Mono",Consolas,"Noto Sans SC",monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+       font-family:-apple-system,"Segoe UI",Roboto,"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
+       line-height:1.7;font-size:15px}
+  .wrap{max-width:1180px;margin:0 auto;padding:40px 24px 80px}
+  header h1{font-size:32px;margin:0 0 8px;letter-spacing:-.5px}
+  header p.sub{color:var(--muted);margin:0 0 8px}
+  header .meta{font-size:13px;color:var(--muted);font-family:var(--mono)}
+  section{margin-top:44px}
+  h2{font-size:21px;margin:0 0 4px;display:flex;align-items:center;gap:10px}
+  h2 .num{background:var(--primary);color:#fff;border-radius:8px;font-size:13px;padding:2px 9px;font-family:var(--mono)}
+  .desc{color:var(--muted);font-size:14px;margin:0 0 18px}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px;
+         box-shadow:0 1px 4px rgba(25,33,61,.05);overflow-x:auto}
+
+  /* ── 通用节点 ── */
+  .node{border-radius:10px;padding:10px 14px;text-align:center;font-size:13.5px;line-height:1.5;
+        border:1px solid var(--line);background:#fff}
+  .node b{display:block;font-size:14px}
+  .node small{color:var(--muted);font-size:12px;display:block;margin-top:2px}
+  .node.user   {background:#f4f0ff;border-color:#c9b8f7}
+  .node.net    {background:#eef7fd;border-color:#b6ddf2}
+  .node.proxy  {background:#eafaf0;border-color:#b7e3c6}
+  .node.app    {background:#f4f0ff;border-color:#c9b8f7}
+  .node.route  {background:#fff;border-color:var(--primary);border-width:2px}
+  .node.lib    {background:#fdf3ee;border-color:#f6cdb8}
+  .node.data   {background:#fffbe8;border-color:#efe08a}
+  .node.dark   {background:var(--primary-deep);color:#fff;border-color:var(--primary-deep)}
+  .node.dark small{color:#cbbde8}
+
+  /* ── 竖向流 ── */
+  .flow{display:flex;flex-direction:column;align-items:center;gap:0}
+  .flow .node{width:100%;max-width:640px}
+  .arrow-v{width:2px;height:26px;background:linear-gradient(#c9b8f7,#7b5fe2);position:relative}
+  .arrow-v::after{content:"";position:absolute;left:-4px;bottom:-1px;border:5px solid transparent;border-top-color:var(--primary)}
+  .arrow-v .lbl{position:absolute;left:12px;top:4px;font-size:12px;color:var(--muted);white-space:nowrap;font-family:var(--mono)}
+
+  /* ── 分叉 ── */
+  .split{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;width:100%;max-width:900px;margin-top:6px}
+  .split.two{grid-template-columns:1fr 1fr}
+  .split.four{grid-template-columns:repeat(4,1fr)}
+  .branch{display:flex;flex-direction:column;align-items:center;gap:0}
+  .branch .node{width:100%}
+  .cap{font-size:12px;color:var(--muted);text-align:center;margin-top:8px;font-family:var(--mono)}
+
+  /* ── 树 ── */
+  .tree{font-family:var(--mono);font-size:13px;line-height:1.9;white-space:pre;overflow-x:auto}
+  .tree .d{color:var(--primary-dark);font-weight:700}
+  .tree .f{color:var(--ink)}
+  .tree .c{color:var(--muted)}
+  .tree .hl{background:#fff3b8;border-radius:3px;padding:0 3px}
+
+  /* ── 表格 ── */
+  table{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:4px}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:#f6f2fd;font-weight:600}
+  td code{font-family:var(--mono);font-size:12.5px;background:#f4f0ff;padding:1px 5px;border-radius:4px}
+
+  /* ── 时序流程（横向步骤） ── */
+  .steps{display:flex;gap:0;align-items:stretch;flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px}
+  .step{flex:1 1 0;min-width:132px;position:relative;padding-right:22px}
+  .step .box{border:1px solid var(--line);border-radius:10px;background:#fff;padding:9px 10px;height:100%;font-size:12.5px;line-height:1.55}
+  .step .box b{display:block;font-size:13px;margin-bottom:2px}
+  .step .box .who{font-size:11px;color:#fff;background:var(--primary);border-radius:4px;padding:1px 6px;display:inline-block;margin-bottom:5px}
+  .step .box .who.net{background:var(--accent-blue)}
+  .step .box .who.srv{background:var(--primary-dark)}
+  .step .box .who.db{background:#b8860b}
+  .step::after{content:"→";position:absolute;right:5px;top:50%;transform:translateY(-50%);color:var(--primary);font-size:15px;font-weight:700}
+  .step:last-child{padding-right:0}
+  .step:last-child::after{content:""}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin:0 0 14px}
+  .legend span b{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:middle}
+  .note{margin-top:14px;font-size:13px;color:var(--muted);border-left:3px solid var(--primary);padding-left:12px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  @media(max-width:860px){.grid2{grid-template-columns:1fr}.split,.split.four{grid-template-columns:1fr}}
+  h3{font-size:15px;margin:22px 0 8px;color:var(--primary-dark)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>社区项目站 · 运行框架图解</h1>
+  <p class="sub">从浏览器一次点击，到磁盘上一个字节的读取，中间经过了哪些层。</p>
+  <p class="meta">代码位置 D:\Blog\web-app · 线上 http://47.93.131.117 · 更新于 2026.11.24</p>
+</header>
+
+<!-- ════════════ 1. 总体链路 ════════════ -->
+<section>
+  <h2><span class="num">1</span>总体运行链路</h2>
+  <p class="desc">一次访问从上到下的完整路径。本机和服务器走的是同一套代码，只是入口不同。</p>
+  <div class="panel">
+    <div class="flow">
+
+      <div class="node user"><b>你的浏览器</b><small>桌面 / 手机，访问 http://47.93.131.117</small></div>
+      <div class="arrow-v"><span class="lbl">HTTP 请求</span></div>
+
+      <div class="node net"><b>阿里云安全组（云防火墙）</b><small>放行入方向 80 / 443；没放行时公网完全连不上（11.23 曾卡在这里）</small></div>
+      <div class="arrow-v"></div>
+
+      <div class="node proxy"><b>Nginx 反向代理（:80）</b><small>/etc/nginx/conf.d/community-projects.conf · 大文件 2g · 超时 300s · /fonts/ 长缓存</small></div>
+      <div class="arrow-v"><span class="lbl">proxy_pass → 127.0.0.1:3000</span></div>
+
+      <div class="node dark"><b>PM2 守护进程「community-projects」</b><small>开机自启 · 崩溃自动重启 · 内存超 512M 自动重启 · 日志 /var/log/community-projects-*.log</small></div>
+      <div class="arrow-v"></div>
+
+      <div class="node app"><b>Next.js 15 生产服务（:3000）</b><small>npm start → next start，跑的是 .next/ 构建产物，源码在 app/ 目录</small></div>
+      <div class="arrow-v"></div>
+
+      <div class="node route"><b>路由分流（App Router）</b><small>按 URL 匹配 app/ 下的 page.tsx（页面）或 route.ts（接口）</small></div>
+      <div class="arrow-v"></div>
+
+      <div class="split">
+        <div class="branch">
+          <div class="node app"><b>页面路由</b><small>服务端组件渲染 HTML<br>/ · /groups/[group]<br>/projects/[id] · /blob/[...path]<br>/login · /upload · /dashboard · /admin</small></div>
+        </div>
+        <div class="branch">
+          <div class="node lib"><b>API 路由</b><small>/api/auth/* 登录注册<br>/api/projects/* 项目与文件<br>/api/admin/users/* 审核管理<br>/api/files/[...path] 文件下载</small></div>
+        </div>
+        <div class="branch">
+          <div class="node lib"><b>公共层 lib/</b><small>auth 口令与会话<br>db JSON 数据库<br>storage 文件与防穿越<br>render Markdown<br>groups / format</small></div>
+        </div>
+      </div>
+      <div class="arrow-v"></div>
+
+      <div class="split two">
+        <div class="branch">
+          <div class="node data"><b>data/db.json</b><small>用户 / 会话 / 项目元数据<br>临时文件 + 重命名 原子写入</small></div>
+        </div>
+        <div class="branch">
+          <div class="node data"><b>storage/projects/&lt;id&gt;/</b><small>上传的全部文件<br>.meta/cover/ 封面图（不进文件表）</small></div>
+        </div>
+      </div>
+      <div class="cap">两层数据都由环境变量 DATA_DIR / STORAGE_DIR 指定位置，备份脚本只打包这两个目录</div>
+
+    </div>
+  </div>
+  <p class="note">本机自用时没有 Nginx 这一层，是 <b>npm start -- -p 3000</b> 直接监听 3000 端口；数据分别落在 <b>D:\Blog\web-app\data</b> 与 <b>D:\Blog\web-app\storage</b>。</p>
+</section>
+
+<!-- ════════════ 2. 目录树 ════════════ -->
+<section>
+  <h2><span class="num">2</span>代码目录树</h2>
+  <p class="desc">蓝框三类目录是"运行时真正被读取"的东西，其余是配置、文档与工具。</p>
+  <div class="panel">
+    <div class="tree">D:\Blog\web-app\
+├── <span class="d">app/</span>                      ← Next.js 路由：一个文件夹 = 一个 URL
+│   ├── layout.tsx            全站外壳（导航 + 页脚 + Toast + 动效挂载）
+│   ├── page.tsx              首页 /
+│   ├── fonts/ → public/fonts/ Noto Sans SC 子集字体
+│   ├── <span class="hl">groups/[group]/page.tsx</span>   三个组主页
+│   ├── <span class="hl">projects/[id]/page.tsx</span>     项目详情页（文档站三栏版式）
+│   ├── projects/[id]/<span class="hl">blob/[...path]/page.tsx</span>  单文件浏览（代码/Markdown/图片/视频）
+│   ├── login / register / upload / dashboard / admin/ 页面
+│   └── <span class="d">api/</span>                   ← 后端接口（Route Handler）
+│       ├── auth/login · logout · register
+│       ├── projects/route.ts            GET 列表 / POST 新建+上传
+│       ├── projects/[id]/route.ts       PATCH 改信息 / POST 追加文件 / DELETE 删项目
+│       ├── projects/[id]/files/route.ts DELETE 删单个文件
+│       ├── projects/[id]/cover/route.ts 上传 / 清除封面
+│       ├── projects/[id]/download/route.ts  多选打包 zip（流式）
+│       ├── admin/users/ · [id]/ · [id]/review  审核与角色管理
+│       └── files/[...path]/route.ts     文件下载（支持 Range 断点续传）
+├── <span class="d">components/</span>              ← React 组件
+│   ├── SiteHeader / SiteFooter / Icon / FontLink
+│   ├── AuthForm（登录注册） UploadForm（带进度条） ProjectEditor（项目管理面板）
+│   ├── ProjectActions / DeleteFileButton / BatchDownload / VideoPlayer
+│   └── Toast / Reveal / CountUp / BackToTop / DocBehaviors（动效与交互）
+├── <span class="d">lib/</span>                     ← 与 React 无关的核心逻辑（页面和 API 共用）
+│   ├── db.ts        JSON 文件数据库（读改写 + 原子写）
+│   ├── auth.ts      scrypt 口令哈希 + httpOnly 会话 cookie
+│   ├── storage.ts   文件落盘、路径防穿越、封面目录 .meta/
+│   ├── render.ts    Markdown → HTML（高亮 / 净化 / 目录 / 相对图片改写）
+│   └── groups.ts · format.ts（纯数据与格式化）
+├── <span class="d">data/db.json</span>              ← 运行时数据：users / sessions / projects
+├── <span class="d">storage/projects/&lt;id&gt;/</span>     ← 运行时数据：上传的文件与封面
+├── public/                   静态资源（字体）
+├── scripts/                  部署与自检工具
+│   ├── publish.sh            一键发布到服务器
+│   ├── deploy-init.sh · backup.sh
+│   ├── seed-admin.mjs        创建管理员 admin/abc123
+│   ├── seed-demo-editing.mjs 生成演示项目
+│   └── e2e-*.mjs             4 套端到端自检脚本
+├── deploy/nginx.conf · ecosystem.config.cjs   PM2 与 Nginx 配置
+├── docs/                     PRD · TECH_STACK · TASKS · sitemap · DEPLOY
+└── tailwind.config.ts · tsconfig.json · package.json</div>
+  </div>
+</section>
+
+<!-- ════════════ 3. 一次请求的生命周期 ════════════ -->
+<section>
+  <h2><span class="num">3</span>一次请求的生命周期</h2>
+  <p class="desc">以"打开项目详情页"为例，看服务端渲染与客户端交互是怎么分工的。</p>
+  <div class="panel">
+    <div class="legend">
+      <span><b style="background:var(--accent-blue)"></b>网络层</span>
+      <span><b style="background:var(--primary-dark)"></b>Next.js 服务端</span>
+      <span><b style="background:#b8860b"></b>数据层</span>
+      <span><b style="background:var(--primary)"></b>浏览器</span>
+    </div>
+    <div class="steps">
+      <div class="step"><div class="box"><span class="who net">网络</span><b>1 建立连接</b>DNS/IP → 安全组 → Nginx → 3000 端口</div></div>
+      <div class="step"><div class="box"><span class="who srv">服务端</span><b>2 匹配路由</b>URL /projects/xxx 命中 app/projects/[id]/page.tsx</div></div>
+      <div class="step"><div class="box"><span class="who srv">服务端</span><b>3 读会话</b>lib/auth.ts 从 cookie 里找会话，认出你是谁</div></div>
+      <div class="step"><div class="box"><span class="who db">数据</span><b>4 取数据</b>lib/db.ts 读 db.json 拿项目；lib/storage.ts 列目录拿文件树</div></div>
+      <div class="step"><div class="box"><span class="who srv">服务端</span><b>5 渲染 Markdown</b>lib/render.ts：高亮代码、注入标题锚点、图片改写为站内地址</div></div>
+      <div class="step"><div class="box"><span class="who srv">服务端</span><b>6 出 HTML</b>服务端组件拼成完整页面发回（首屏即有内容）</div></div>
+      <div class="step"><div class="box"><span class="who">浏览器</span><b>7 水合交互</b>JS 加载后组件"活"过来：复制按钮、目录高亮、播放器</div></div>
+      <div class="step"><div class="box"><span class="who">浏览器</span><b>8 后续交互</b>点删除/传封面 → fetch 打 /api/... → 只回 JSON，页面局部刷新</div></div>
+    </div>
+    <p class="note">关键点：<b>页面首屏由服务端算好</b>（SEO 与首屏快），<b>只有交互部分在浏览器跑</b>（组件标了 <code>'use client'</code>）。视频用 HTTP Range 边下边播，不是整文件下完再放。</p>
+  </div>
+</section>
+
+<!-- ════════════ 4. 三条核心流程 ════════════ -->
+<section>
+  <h2><span class="num">4</span>三条核心业务流程</h2>
+  <p class="desc">注册审核、上传项目、删除文件——分别走通了哪些文件和函数。</p>
+
+  <h3>4.1 注册 → 管理员审核 → 登录</h3>
+  <div class="panel">
+    <div class="steps">
+      <div class="step"><div class="box"><span class="who">浏览器</span><b>填注册表</b>AuthForm.tsx → POST /api/auth/register</div></div>
+      <div class="step"><div class="box"><span class="who srv">服务端</span><b>校验</b>用户名/邮箱格式；邮箱转小写查重（409 提示已占用）</div></div>
+      <div class="step"><div class="box"><span class="who db">数据</span><b>入库</b>scrypt 加盐哈希口令，status=pending，<b>不发会话</b></div></div>
+      <div class="step"><div class="box"><span class="who srv">服务端</span><b>管理员审核</b>admin 页 → POST /api/admin/users/[id]/review</div></div>
+      <div class="step"><div class="box"><span class="who">浏览器</span><b>登录</b>POST /api/auth/login，校验通过</div></div>
+      <div class="step"><div class="box"><span class="who srv">服务端</span><b>发 cookie</b>cp_session，httpOnly + SameSite，7 天有效</div></div>
+      <div class="step"><div class="box"><span class="who">浏览器</span><b>带 cookie 访问</b>之后每个请求都带它，服务端据此认人</div></div>
+    </div>
+  </div>
+
+  <h3>4.2 上传一个项目</h3>
+  <div class="panel">
+    <div class="steps">
+      <div class="step"><div class="box"><span class="who">浏览器</span><b>选文件</b>UploadForm.tsx，可多选也可选整个文件夹，XHR 带进度条</div></div>
+      <div class="step"><div class="box"><span class="who net">网络</span><b>multipart 上传</b>Nginx 限 2g，Next 限 2gb</div></div>
+      <div class="step"><div class="box"><span class="who srv">服务端</span><b>收包落盘</b>POST /api/projects → lib/storage.ts 逐个校验路径</div></div>
+      <div class="step"><div class="box"><span class="who srv">服务端</span><b>防穿越</b>safeRelativePath 拒绝 <code>..</code>、绝对路径、非法字符</div></div>
+      <div class="step"><div class="box"><span class="who db">数据</span><b>写元数据</b>lib/db.ts 把项目与文件清单追加进 db.json</div></div>
+      <div class="step"><div class="box"><span class="who srv">服务端</span><b>建目录树</b>详情页按文件路径重建文件夹层级显示</div></div>
+      <div class="step"><div class="box"><span class="who">浏览器</span><b>可见</b>首页卡片、组页、详情页、代码/Markdown/图片/视频全部就绪</div></div>
+    </div>
+  </div>
+
+  <h3>4.3 删除一个文件（含封面联动）</h3>
+  <div class="panel">
+    <div class="steps">
+      <div class="step"><div class="box"><span class="who">浏览器</span><b>点删除</b>DeleteFileButton.tsx 弹确认框</div></div>
+      <div class="step"><div class="box"><span class="who srv">服务端</span><b>鉴权</b>未登录 401；不是所有者也不是管理员 403</div></div>
+      <div class="step"><div class="box"><span class="who srv">服务端</span><b>校验</b>路径合法且确实属于该项目，否则 404</div></div>
+      <div class="step"><div class="box"><span class="who db">数据</span><b>删磁盘 + 改库</b>fs.rmSync 删文件，db.json 移除该条目</div></div>
+      <div class="step"><div class="box"><span class="who srv">服务端</span><b>封面联动</b>若删的正是当前封面，封面置空并返回 coverCleared</div></div>
+      <div class="step"><div class="box"><span class="who">浏览器</span><b>刷新</b>router.refresh() 重取服务端数据，文件表与封面即时更新</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════ 5. 数据模型 ════════════ -->
+<section>
+  <h2><span class="num">5</span>数据放在哪</h2>
+  <p class="desc">整个应用只有两处状态：一个 JSON 文件 + 一个文件目录。备份也只需要打包它们。</p>
+  <div class="panel">
+    <table>
+      <tr><th style="width:170px">位置</th><th style="width:150px">内容</th><th>说明</th></tr>
+      <tr>
+        <td><code>data/db.json</code></td><td>users</td>
+        <td>id / username / displayName / email（统一小写）/ passwordHash / salt / role（user|admin）/ status（pending|approved|rejected）/ createdAt</td>
+      </tr>
+      <tr><td><code>data/db.json</code></td><td>sessions</td><td>token / userId / expiresAt（7 天）；登出、改状态、拒绝时会批量清除</td></tr>
+      <tr>
+        <td><code>data/db.json</code></td><td>projects</td>
+        <td>id / title / description / group / tags[] / ownerId / pinned / cover（项目内相对路径）/ files[{path,size,kind}] / createdAt / updatedAt</td>
+      </tr>
+      <tr>
+        <td><code>storage/projects/&lt;id&gt;/</code></td><td>真实文件</td>
+        <td>用户上传的原始目录结构，路径与 db.json 的 files[].path 一一对应</td>
+      </tr>
+      <tr>
+        <td><code>storage/.../.meta/cover/</code></td><td>封面图</td>
+        <td>上传的封面单独存放，<b>不出现在文件树和文件表里</b>，通过 /api/files/ 放行读取</td>
+      </tr>
+    </table>
+    <p class="note">写库方式：先写临时文件再重命名（原子操作），进程中途挂掉不会留下半个 JSON。备份脚本 <code>scripts/backup.sh</code> 每天 3 点打包这两个目录，保留 14 份。</p>
+  </div>
+</section>
+
+<!-- ════════════ 6. 本机 vs 服务器 ════════════ -->
+<section>
+  <h2><span class="num">6</span>本机和服务器的差别</h2>
+  <p class="desc">代码同一份，差别只在"谁守着进程"和"数据落在哪"。</p>
+  <div class="panel">
+    <div class="grid2">
+      <div>
+        <table>
+          <tr><th>本机（开发 / 自用）</th></tr>
+          <tr><td>启动：<code>npm run dev</code>（改代码热更新）或 <code>npm start</code>（生产模式）</td></tr>
+          <tr><td>没有 Nginx，浏览器直接连 3000</td></tr>
+          <tr><td>进程你自己起，关机就停</td></tr>
+          <tr><td>数据：<code>D:\Blog\web-app\data</code>、<code>D:\Blog\web-app\storage</code></td></tr>
+          <tr><td>Cookie 不加 Secure（http 下加了会被浏览器丢弃）</td></tr>
+        </table>
+      </div>
+      <div>
+        <table>
+          <tr><th>服务器（阿里云 ECS）</th></tr>
+          <tr><td>启动：PM2 跑 <code>npm start -- -p 3000</code>，崩溃自拉起、开机自启</td></tr>
+          <tr><td>Nginx 在 80 反代到 3000，负责大文件、超时、静态缓存</td></tr>
+          <tr><td>发布：<code>scripts/publish.sh</code> 一条命令（构建→同步→装依赖→重载→体检）</td></tr>
+          <tr><td>数据：<code>/var/www/community-projects/data</code>、<code>/var/www/community-projects/storage</code></td></tr>
+          <tr><td>上线 HTTPS 后才开 <code>COOKIE_SECURE=true</code></td></tr>
+        </table>
+      </div>
+    </div>
+    <p class="note">同一份代码靠 <b>环境变量</b>区分两边：<code>DATA_DIR</code> / <code>STORAGE_DIR</code> / <code>COOKIE_SECURE</code> / <code>ADMIN_USERNAME</code> / <code>ADMIN_PASSWORD</code> / <code>PORT</code>，配置集中在 <code>ecosystem.config.cjs</code>。</p>
+  </div>
+</section>
+
+<footer style="margin-top:56px;color:var(--muted);font-size:12.5px;border-top:1px solid var(--line);padding-top:16px">
+  本图按 2026.11.24 的代码实况绘制，与 docs/TECH_STACK.md 一致；代码变更后此图需同步更新。
+</footer>
+
+</div>
+</body>
+</html>

@@ -1,8 +1,11 @@
 import Link from 'next/link';
 import { Icon } from './Icon';
 import { GROUPS } from '@/lib/groups';
+import type { PublicUser } from '@/lib/db';
 
-export function SiteFooter() {
+export function SiteFooter({ user }: { user: PublicUser | null }) {
+  const isAdmin = user?.role === 'admin';
+
   return (
     <footer className="site-footer">
       <div className="site-footer__inner">
@@ -50,16 +53,10 @@ export function SiteFooter() {
             <h6>社区</h6>
             <ul className="site-footer__list">
               <li>
-                <Link href="/#about">认识社区</Link>
-              </li>
-              <li>
-                <Link href="/#groups">三个开发组</Link>
+                <Link href="/">首页</Link>
               </li>
               <li>
                 <Link href="/#latest">最新项目</Link>
-              </li>
-              <li>
-                <Link href="/register">注册账号</Link>
               </li>
             </ul>
           </div>
@@ -72,24 +69,37 @@ export function SiteFooter() {
                   <Link href={`/groups/${g.key}`}>{g.name}</Link>
                 </li>
               ))}
-              <li>
-                <Link href="/upload">上传项目</Link>
-              </li>
             </ul>
           </div>
 
           <div>
-            <h6>使用</h6>
+            <h6>开始</h6>
             <ul className="site-footer__list">
-              <li>
-                <Link href="/login">登录</Link>
-              </li>
-              <li>
-                <Link href="/dashboard">我的项目</Link>
-              </li>
-              <li>
-                <Link href="/admin">管理后台</Link>
-              </li>
+              {!user && (
+                <li>
+                  <Link href="/login">登录</Link>
+                </li>
+              )}
+              {!user && (
+                <li>
+                  <Link href="/register">注册</Link>
+                </li>
+              )}
+              {user && (
+                <li>
+                  <Link href="/dashboard">我的项目</Link>
+                </li>
+              )}
+              {user && (
+                <li>
+                  <Link href="/upload">上传项目</Link>
+                </li>
+              )}
+              {isAdmin && (
+                <li>
+                  <Link href="/admin">管理后台</Link>
+                </li>
+              )}
             </ul>
           </div>
 
@@ -97,16 +107,15 @@ export function SiteFooter() {
             <h6>说明</h6>
             <ul className="site-footer__list">
               <li>
-                <Link href="/#about">本地服务器版</Link>
+                <Link href="/about">关于我们</Link>
               </li>
-              <li>数据与文件保存在本机</li>
               <li>版权信息（占位）</li>
             </ul>
           </div>
         </div>
 
         <div className="site-footer__bottom">
-          <span>© 2026 社区项目站 · 本地演示应用，文件保存在本机 storage/ 目录</span>
+          <span>© 2026 社区项目站</span>
           <a href="#top">返回顶部 ↑</a>
         </div>
       </div>

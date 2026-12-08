@@ -1,134 +1,125 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { Icon } from './Icon';
-import { LogoutButton } from './LogoutButton';
+
+import CardNav, { type CardNavCta, type CardNavItem } from './CardNav';
+import { useLogout } from './LogoutButton';
 import type { PublicUser } from '@/lib/db';
 
+/* ==========================================================================
+   顶部导航（2026.11.24 换成 React Bits 的 CardNav）
+   - 形状与尺寸按 React Bits 源码默认值：顶栏 60px、圆角 18px、内边距 8px，
+     磨砂圆角条由 CardNav 面板自己画，.site-top 只做 fixed 定位外壳；
+   - 四张卡：Home / 开发组 / 项目 / 账号（2026.11.25 按用户要求重排）：
+       · Home = 首页 `/` + 关于我们 `/about`（独立页）
+       · 开发组 = 项目组 / 研发组 / 设计组
+       · 项目 = 上传项目 + 我的项目 +（仅管理员）管理后台；未登录只给最新项目
+       · 账号 = 登录 + 注册；已登录只剩退出登录
+     未登录 CTA「登录」、已登录 CTA「我的项目」；
+    - 视觉条高 60px（源码默认），.site-top 另加 12px 上内边距让圆角条浮起来，
+      合计仍占 72px，与 .hero 的 calc(100vh - 72px) 和各处 rootMargin -72px 对齐。
+   ========================================================================== */
+
+/** 与 globals.css 里 .hero.hero--waves 的 calc(100vh - 72px) 对齐 */
+const TOP_BAR_HEIGHT = 60;
+
+const LOGOUT_LABEL = '退出登录';
+
+/** 本站 logo：渐变圆角方块 + 站点名，与页脚共用 .site-logo__mark */
+function SiteLogo() {
+  return (
+    <>
+      <svg className="site-logo__mark" viewBox="0 0 40 40" aria-hidden="true">
+        <defs>
+          <linearGradient id="logoGradient" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#7b5fe2" />
+            <stop offset="1" stopColor="#503281" />
+          </linearGradient>
+        </defs>
+        <rect x="1" y="1" width="38" height="38" rx="11" fill="url(#logoGradient)" />
+        <path
+          d="M12 12h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H20l-5 4v-4h-3a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z"
+          fill="#fff"
+        />
+      </svg>
+      <span className="site-top__name">社区项目站</span>
+    </>
+  );
+}
+
 export function SiteHeader({ user }: { user: PublicUser | null }) {
-  const [scrolled, setScrolled] = useState(false);
-  const [navOpen, setNavOpen] = useState(false);
-  const [aboutOpen, setAboutOpen] = useState(false);
-  const pathname = usePathname();
+  const { busy: logoutBusy, logout } = useLogout();
 
-  // 首页顶部为深色 hero，导航用透明 + 白字；滚动后统一为白底
-  const onHero = pathname === '/';
-  const transparent = onHero && !scrolled;
+  const items: CardNavItem[] = [
+    {
+      label: 'Home',
+      description: '回到首页，或了解这个社区与开发组。',
+      links: [
+        { label: '首页', href: '/' },
+        { label: '关于我们', href: '/about' },
+      ],
+    },
+    {
+      label: '开发组',
+      description: '三个方向，各自的项目与成员。',
+      links: [
+        { label: '项目组', href: '/groups/project' },
+        { label: '研发组', href: '/groups/rd' },
+        { label: '设计组', href: '/groups/design' },
+      ],
+    },
+    {
+      label: '项目',
+      description: user ? '上传新项目，或回到自己的项目列表。' : '社区里最新提交的项目。',
+      links: user
+        ? [
+            { label: '上传项目', href: '/upload' },
+            { label: '我的项目', href: '/dashboard' },
+            ...(user.role === 'admin' ? [{ label: '管理后台', href: '/admin' }] : []),
+          ]
+        : [{ label: '最新项目', href: '/#latest' }],
+    },
+    {
+      label: '账号',
+      description: user ? '已登录，可退出当前账号。' : '登录后即可上传自己的项目。',
+      links: user
+        ? [{ label: logoutBusy ? '退出中…' : LOGOUT_LABEL }]
+        : [
+            { label: '登录', href: '/login' },
+            { label: '注册', href: '/register' },
+          ],
+    },
+  ];
 
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 24);
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
-
-  useEffect(() => {
-    setNavOpen(false);
-    setAboutOpen(false);
-  }, [pathname]);
+  const cta: CardNavCta = user ? { label: '我的项目', href: '/dashboard' } : { label: '登录', href: '/login' };
 
   return (
-    <div className={`site-top${navOpen ? ' nav-open' : ''}`}>
-      <header
-        className={`site-header${transparent ? ' site-header--transparent' : ''}`}
-        data-testid="site-header"
-      >
-        <div className="site-header__inner">
-          <Link href="/" className="site-logo" aria-label="社区项目站 · 首页">
-            <svg className="site-logo__mark" viewBox="0 0 40 40" aria-hidden="true">
-              <defs>
-                <linearGradient id="logoGradient" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0" stopColor="#7b5fe2" />
-                  <stop offset="1" stopColor="#503281" />
-                </linearGradient>
-              </defs>
-              <rect x="1" y="1" width="38" height="38" rx="11" fill="url(#logoGradient)" />
-              <path
-                d="M12 12h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H20l-5 4v-4h-3a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z"
-                fill="#fff"
-              />
-            </svg>
-            <span>社区项目站</span>
-          </Link>
-
-          <nav className="site-nav" aria-label="主导航">
-            <ul className="nav-list">
-              <li>
-                <Link href="/">首页</Link>
-              </li>
-              <li className={`nav-item--has-child${aboutOpen ? ' is-open' : ''}`}>
-                <button
-                  type="button"
-                  className="nav-link"
-                  aria-expanded={aboutOpen}
-                  onClick={() => setAboutOpen((v) => !v)}
-                >
-                  关于 <Icon name="chevron" className="w-4 h-4" />
-                </button>
-                <ul className="nav-sub">
-                  <li>
-                    <Link href="/#about">认识社区</Link>
-                  </li>
-                  <li>
-                    <Link href="/#groups">三个开发组</Link>
-                  </li>
-                  <li>
-                    <Link href="/#latest">最新项目</Link>
-                  </li>
-                </ul>
-              </li>
-              <li>
-                <Link href="/#groups">开发组</Link>
-              </li>
-              <li>
-                <Link href="/#latest">项目</Link>
-              </li>
-              {user && (
-                <li className="desktop:hidden">
-                  <div className="px-3 py-2">
-                    <LogoutButton className="btn btn--ghost btn--sm w-full" />
-                  </div>
-                </li>
-              )}
-            </ul>
-          </nav>
-
-          <div className="site-header__actions">
-            {user ? (
-              <>
-                <Link href="/upload" className="btn btn--primary btn--sm">
-                  <Icon name="upload" className="w-4 h-4" /> 上传项目
-                </Link>
-                <Link href={user.role === 'admin' ? '/admin' : '/dashboard'} className="btn btn--ghost btn--sm">
-                  <Icon name="user" className="w-4 h-4" /> {user.displayName}
-                  {user.role === 'admin' && <span className="badge badge--admin ml-1">管理员</span>}
-                </Link>
-                <LogoutButton className="btn btn--ghost btn--sm hidden desktop:inline-flex" />
-              </>
-            ) : (
-              <>
-                <Link href="/login" className="btn btn--ghost btn--sm">
-                  登录
-                </Link>
-                <Link href="/register" className="btn btn--primary btn--sm">
-                  注册
-                </Link>
-              </>
-            )}
-            <button
-              type="button"
-              className="nav-toggle"
-              aria-label="打开菜单"
-              aria-expanded={navOpen}
-              onClick={() => setNavOpen((v) => !v)}
-            >
-              <span className="nav-toggle__bars" />
-            </button>
-          </div>
-        </div>
-      </header>
+    <div className="site-top">
+      <div className="site-top__inner shell-inner">
+        <CardNav
+          logo={<SiteLogo />}
+          logoAlt="社区项目站"
+          logoHref="/"
+          items={items}
+          cta={cta}
+          theme="light"
+          surface="glass"
+          openOn="click"
+          cardEffect="rise"
+          cardHeight={150}
+          maxWidth={1148}
+          menuLabel
+          intro
+          ariaLabel="主导航"
+          linkComponent={Link}
+          onLinkClick={(link) => {
+            if (link.label === LOGOUT_LABEL && !logoutBusy) void logout();
+          }}
+        />
+      </div>
     </div>
   );
 }
+
+/** 供自检脚本读取：顶栏高度（与 CSS 约定一致） */
+export const TOP_BAR = TOP_BAR_HEIGHT;

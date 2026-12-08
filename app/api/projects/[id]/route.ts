@@ -1,10 +1,13 @@
 import { NextResponse } from 'next/server';
+import fs from 'node:fs';
 import { requireUser } from '@/lib/auth';
 import { readDb, updateDb } from '@/lib/db';
 import {
   classifyFile,
   ensureDir,
   guessMime,
+  isImagePath,
+  removeCoverFile,
   removeProjectDir,
   resolveProjectFile,
   safeRelativePath,
@@ -65,7 +68,6 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     }
     const dirEnd = Math.max(abs.lastIndexOf('/'), abs.lastIndexOf('\\'));
     if (dirEnd > 0) ensureDir(abs.slice(0, dirEnd));
-    const fs = await import('node:fs');
     const buf = Buffer.from(await file.arrayBuffer());
     fs.writeFileSync(abs, buf);
     saved.push({ path: rel, size: buf.length });
@@ -109,6 +111,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
     title?: string;
     description?: string;
     tags?: string[];
+    cover?: string | null;
   };
 
   const isOwner = project.ownerId === user.id;
@@ -124,13 +127,48 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
     return NextResponse.json({ error: '项目标题需 2–60 个字符' }, { status: 400 });
   }
 
+  // 封面：null/'' 表示清除；字符串必须是项目内已存在的图片文件
+  let cover: string | null | undefined;
+  if (body.cover !== undefined) {
+    if (body.cover === null || body.cover === '') {
+      cover = null;
+    } else if (typeof body.cover !== 'string' || !isImagePath(body.cover)) {
+      return NextResponse.json({ error: '封面必须是项目内的图片文件' }, { status: 400 });
+    } else {
+      const abs = resolveProjectFile(id, body.cover);
+      if (!abs || !fs.existsSync(abs) || !fs.statSync(abs).isFile()) {
+        return NextResponse.json({ error: '封面图片在项目中不存在' }, { status: 400 });
+      }
+      cover = body.cover;
+    }
+  }
+
+  // 标签：去空白、去重、最多 8 个
+  let tags: string[] | undefined;
+  if (body.tags !== undefined) {
+    if (!Array.isArray(body.tags)) {
+      return NextResponse.json({ error: '标签格式不正确' }, { status: 400 });
+    }
+    const cleaned: string[] = [];
+    for (const raw of body.tags) {
+      const t = String(raw).trim().slice(0, 20);
+      if (t && !cleaned.includes(t)) cleaned.push(t);
+      if (cleaned.length >= 8) break;
+    }
+    tags = cleaned;
+  }
+
   updateDb((d) => {
     const p = d.projects.find((x) => x.id === id);
     if (!p) return;
     if (user.role === 'admin' && body.pinned !== undefined) p.pinned = body.pinned;
     if (title !== undefined) p.title = title;
     if (body.description !== undefined) p.description = body.description.slice(0, 2000);
-    if (Array.isArray(body.tags)) p.tags = body.tags.slice(0, 8);
+    if (tags !== undefined) p.tags = tags;
+    if (cover !== undefined) {
+      if (cover === null) removeCoverFile(id, p.cover);
+      p.cover = cover ?? undefined;
+    }
     p.updatedAt = new Date().toISOString();
   });
 

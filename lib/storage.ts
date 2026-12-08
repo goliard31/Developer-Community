@@ -5,7 +5,8 @@ import { extname as extOf, formatSize as fmtSize } from './format';
 
 export { extOf as extname, fmtSize as formatSize };
 
-export const STORAGE_ROOT = path.join(process.cwd(), 'storage');
+export const STORAGE_ROOT =
+  process.env.STORAGE_DIR ?? path.join(process.cwd(), 'storage');
 
 export function projectDir(projectId: string): string {
   return path.join(STORAGE_ROOT, 'projects', projectId);
@@ -110,13 +111,14 @@ export function classifyFile(p: string, mime?: string): ProjectFile['kind'] {
   return 'other';
 }
 
-/** 递归列出项目目录下所有文件（相对路径） */
+/** 递归列出项目目录下所有文件（相对路径）；.meta/ 元数据目录不列出 */
 export function listProjectFiles(projectId: string): { path: string; size: number; abs: string }[] {
   const root = projectDir(projectId);
   const out: { path: string; size: number; abs: string }[] = [];
   if (!fs.existsSync(root)) return out;
   const walk = (dir: string) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (entry.name === '.meta') continue; // 封面等元数据，不属于项目文件
       const abs = path.join(dir, entry.name);
       if (entry.isDirectory()) {
         walk(abs);
@@ -133,4 +135,28 @@ export function listProjectFiles(projectId: string): { path: string; size: numbe
 export function removeProjectDir(projectId: string): void {
   const dir = projectDir(projectId);
   if (fs.existsSync(dir)) fs.rmSync(dir, { recursive: true, force: true });
+}
+
+/** 封面图统一放在项目目录下的 .meta/cover/，不进入项目文件列表 */
+export const COVER_PREFIX = '.meta/cover/';
+
+export function coverDir(projectId: string): string {
+  return path.join(projectDir(projectId), '.meta', 'cover');
+}
+
+export function isImagePath(p: string): boolean {
+  return classifyFile(p) === 'image';
+}
+
+/** 删除「由封面上传功能自己生成」的封面文件；项目内自选图片不动 */
+export function removeCoverFile(projectId: string, cover: string | undefined | null): void {
+  if (!cover || !cover.startsWith(COVER_PREFIX)) return;
+  const abs = resolveProjectFile(projectId, cover);
+  if (abs && fs.existsSync(abs)) {
+    try {
+      fs.rmSync(abs, { force: true });
+    } catch {
+      /* 忽略删除失败，不影响主流程 */
+    }
+  }
 }

@@ -1,0 +1,379 @@
+/* ============================================================
+   级联菜单 CascadeMenu
+   - 明暗主题全部来自本文件的 token，不新增第二套组件
+   - 每级都是 popover="manual"，进顶层：不被父级滚动裁切、
+     不压在 sticky header 下、不需要 z-index
+   - 子菜单用 CSS anchor 定位锚到打开的那一行；
+     不支持 anchor-name 时由组件用 JS 依 getBoundingClientRect() 放置
+   - 行高亮完全由组件状态（data-state）驱动，本文件不写任何 :hover
+   ============================================================ */
+
+/* ---------- 主题 token ---------- */
+.cascade {
+  /* 浅色 */
+  --cm-surface: rgba(255, 255, 255, 0.96);
+  --cm-border: rgba(0, 0, 0, 0.14);
+  --cm-ink: #263140;
+  --cm-ink-hover: rgba(15, 23, 42, 0.07);
+  --cm-quiet: #7a8491;
+  --cm-chevron: #94a3b8;
+  --cm-shadow: 0 18px 34px rgba(15, 23, 42, 0.12), 0 2px 4px rgba(15, 23, 42, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.74);
+  --cm-radius: 12px;
+  --cm-pad: 6px;
+  --cm-overlap: 8px;
+  --cm-title-h: 17px;
+}
+
+/* 深色：中性灰，不带蓝调 */
+@media (prefers-color-scheme: dark) {
+  .cascade:not([data-theme='light']) {
+    --cm-surface: rgba(34, 34, 34, 0.96);
+    --cm-border: rgba(255, 255, 255, 0.12);
+    --cm-ink: #e4e4e4;
+    --cm-ink-hover: rgba(255, 255, 255, 0.08);
+    --cm-quiet: #9a9a9a;
+    --cm-chevron: #8a8a8a;
+    --cm-shadow: 0 18px 34px rgba(0, 0, 0, 0.42), 0 2px 4px rgba(0, 0, 0, 0.2),
+      inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  }
+}
+
+.cascade[data-theme='dark'] {
+  --cm-surface: rgba(34, 34, 34, 0.96);
+  --cm-border: rgba(255, 255, 255, 0.12);
+  --cm-ink: #e4e4e4;
+  --cm-ink-hover: rgba(255, 255, 255, 0.08);
+  --cm-quiet: #9a9a9a;
+  --cm-chevron: #8a8a8a;
+  --cm-shadow: 0 18px 34px rgba(0, 0, 0, 0.42), 0 2px 4px rgba(0, 0, 0, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.cascade[data-theme='light'] {
+  --cm-surface: rgba(255, 255, 255, 0.96);
+  --cm-border: rgba(0, 0, 0, 0.14);
+  --cm-ink: #263140;
+  --cm-ink-hover: rgba(15, 23, 42, 0.07);
+  --cm-quiet: #7a8491;
+  --cm-chevron: #94a3b8;
+  --cm-shadow: 0 18px 34px rgba(15, 23, 42, 0.12), 0 2px 4px rgba(15, 23, 42, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.74);
+}
+
+/* 切换主题时颜色/边框/阴影交叉淡变 */
+.cascade,
+.cascade__level,
+.cascade__row,
+.cascade__title {
+  transition-property: background-color, border-color, color, box-shadow, fill, stroke;
+  transition-duration: 500ms;
+  transition-timing-function: ease;
+}
+
+/* ---------- 触发按钮 ---------- */
+.cascade__anchor {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* ---------- 各级（popover） ---------- */
+/* 先清掉 UA 的 [popover] 默认样式：position:fixed; inset:0; margin:auto
+   会和 anchor() 定位互相打架（元素被边距均分到屏幕中间）。
+   注意用 longhand，不要用 inset 简写——inset:auto 会连带清掉后面的 top/left。 */
+.cascade__level {
+  position: absolute;
+  margin: 0;
+  right: auto;
+  bottom: auto;
+  box-sizing: border-box;
+  /* 210-260px，内容适配 */
+  width: max-content;
+  min-width: 210px;
+  max-width: 260px;
+  /* 自身滚动 */
+  max-height: min(420px, calc(100vh - 24px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--cm-pad);
+  border: 1px solid var(--cm-border);
+  border-radius: var(--cm-radius);
+  background: var(--cm-surface);
+  box-shadow: var(--cm-shadow);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  backdrop-filter: blur(18px) saturate(135%);
+  color: var(--cm-ink);
+  font-family: var(--font-body);
+  font-size: 14px;
+  /* 关闭动画播完再离开顶层 */
+  transition: opacity 170ms linear, transform 360ms cubic-bezier(0.2, 1.45, 0.35, 1),
+    display 360ms allow-discrete, overlay 360ms allow-discrete;
+}
+
+/* 根级：锚在触发按钮下方、左侧对齐 */
+.cascade__level--root {
+  position-anchor: var(--cm-anchor);
+  top: anchor(bottom);
+  left: anchor(left);
+  transform-origin: top left;
+  /* 进入值：从 anchor 处向上弹出 */
+  opacity: 0;
+  transform: translateY(-6px) scale(0.96, 0.86);
+}
+
+/* 子级：锚到打开的那一行，向右重叠 8px，首行与父行对齐 */
+.cascade__level--child {
+  position-anchor: var(--cm-anchor);
+  left: calc(anchor(right) - var(--cm-overlap));
+  /* 上移自身内边距与级标题的高度，首行才与父行对齐 */
+  top: calc(anchor(top) - var(--cm-pad) - var(--cm-title-h));
+  transform-origin: top left;
+  /* 右侧空间不足时翻到左侧 */
+  position-try-fallbacks: flip-inline;
+  /* 进入值：从父级边缘滑出 */
+  opacity: 0;
+  transform: translateX(calc(-1 * var(--cm-overlap))) scale(0.88, 0.98);
+}
+
+/* 翻到左侧时（组件读到 rect 后打上 data-side），只镜像进入方向；
+   位置本身仍由 position-try-fallbacks: flip-inline 决定，避免两套定位打架 */
+.cascade__level--child[data-side='left'] {
+  transform: translateX(var(--cm-overlap)) scale(0.88, 0.98);
+}
+
+.cascade__level:popover-open {
+  opacity: 1;
+  transform: none;
+}
+
+@starting-style {
+  .cascade__level:popover-open {
+    opacity: 0;
+  }
+  .cascade__level--root:popover-open {
+    transform: translateY(-6px) scale(0.96, 0.86);
+  }
+  .cascade__level--child:popover-open {
+    transform: translateX(calc(-1 * var(--cm-overlap))) scale(0.88, 0.98);
+  }
+  .cascade__level--child[data-side='left']:popover-open {
+    transform: translateX(var(--cm-overlap)) scale(0.88, 0.98);
+  }
+}
+
+/* ---------- 级标题（该级所属文件夹名） ---------- */
+.cascade__title {
+  box-sizing: border-box;
+  height: var(--cm-title-h);
+  padding: 4px 8px 2px;
+  overflow: hidden;
+  color: var(--cm-quiet);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-transform: none;
+}
+
+/* ---------- 行 ---------- */
+.cascade__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  height: 32px;
+  margin: 0;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--cm-ink);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  /* 高亮只来自 data-state，不写 :hover */
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.cascade__row + .cascade__row {
+  margin-top: 4px;
+}
+
+.cascade__row[data-state='hovered'],
+.cascade__row[data-state='active'] {
+  background: var(--cm-ink-hover);
+}
+
+/* 安全区内被穿过的行：明确不高亮 */
+.cascade__row[data-state='skipped'] {
+  background: transparent;
+}
+
+.cascade__row:focus-visible {
+  outline: 2px solid var(--cm-quiet);
+  outline-offset: -2px;
+}
+
+.cascade__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cascade__icon {
+  position: relative;
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+}
+
+.cascade__icon svg {
+  position: absolute;
+  inset: 0;
+  width: 18px;
+  height: 18px;
+}
+
+/* 文件夹图标：闭合 → 打开 交叉淡变，前面板轻微抬起 */
+.cascade__glyph {
+  position: absolute;
+  inset: 0;
+  transition: opacity 460ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 460ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cascade__glyph--closed {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.cascade__glyph--open {
+  opacity: 0;
+  transform: translateY(2px) scale(0.94);
+}
+
+.cascade__row[data-open='true'] .cascade__glyph--closed {
+  opacity: 0;
+  transform: translateY(-2px) scale(0.94);
+}
+
+.cascade__row[data-open='true'] .cascade__glyph--open {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+/* 单色品牌图标在深色下反转 */
+@media (prefers-color-scheme: dark) {
+  .cascade:not([data-theme='light']) .cascade__icon--brand {
+    filter: invert(1);
+  }
+}
+.cascade[data-theme='dark'] .cascade__icon--brand {
+  filter: invert(1);
+}
+
+/* 文件夹行右侧的 chevron */
+.cascade__chevron {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  color: var(--cm-chevron);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), color 500ms ease;
+}
+
+.cascade__row[data-open='true'] .cascade__chevron {
+  transform: rotate(90deg);
+}
+
+/* ---------- 滚动条 ---------- */
+.cascade__level::-webkit-scrollbar {
+  width: 8px;
+}
+.cascade__level::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background-clip: content-box;
+  background-color: var(--cm-chevron);
+}
+
+/* ---------- 调试浮层 ---------- */
+.cascade-debug {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  pointer-events: none;
+}
+
+.cascade-debug__svg {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.cascade-debug__zone {
+  fill: rgba(37, 99, 235, 0.16);
+  stroke: #2563eb;
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+}
+
+.cascade-debug__band {
+  fill: rgba(37, 99, 235, 0.08);
+}
+
+.cascade-debug__panel {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.86);
+  color: #fff;
+  font: 11px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace;
+  white-space: pre;
+}
+
+/* ---------- 降级：不支持 anchor-name ---------- */
+/* 组件会在 JS 里直接写 top/left，这里只保证没有 anchor 属性时不报错 */
+@supports not (anchor-name: --a) {
+  .cascade__level--root,
+  .cascade__level--child {
+    position-anchor: auto;
+    top: auto;
+    left: auto;
+    right: auto;
+  }
+}
+
+/* ---------- 动效偏好 ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .cascade__level,
+  .cascade__glyph,
+  .cascade__chevron {
+    transition-duration: 0.001ms !important;
+  }
+  .cascade__level--root,
+  .cascade__level--child {
+    transform: none !important;
+  }
+}

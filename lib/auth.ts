@@ -1,10 +1,29 @@
 import crypto from 'node:crypto';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { readDb, updateDb, findUserById, type PublicUser, type User } from './db';
 
 const SCRYPT_KEYLEN = 64;
 const SESSION_COOKIE = 'cp_session';
 const SESSION_DAYS = 7;
+/** 环境变量只作为"强制开关"，最终是否加 Secure 还要看真实连接是否是 HTTPS */
+const COOKIE_SECURE_ENV = process.env.COOKIE_SECURE;
+
+/**
+ * 判断当前请求是否走 HTTPS：优先看反代（Nginx）转发的 x-forwarded-proto。
+ * 关键防御：即使 COOKIE_SECURE 被误设成 'true'，只要真实连接是 http，也不加 Secure——
+ * 否则浏览器会直接丢弃 cookie，表现为"登录接口 200 但刷新就掉线"（2026.11.23 线上事故）。
+ */
+async function wantsSecure(): Promise<boolean> {
+  if (COOKIE_SECURE_ENV === 'false') return false;
+  try {
+    const h = await headers();
+    const proto = (h.get('x-forwarded-proto') ?? '').split(',')[0].trim();
+    if (proto) return proto === 'https';
+  } catch {
+    // 某些环境下拿不到请求头（如脚本直连），退回按环境变量判断
+  }
+  return COOKIE_SECURE_ENV === 'true';
+}
 
 function hashPassword(password: string, salt: string): string {
   return crypto.scryptSync(password, salt, SCRYPT_KEYLEN).toString('hex');
@@ -44,7 +63,7 @@ export async function setSessionCookie(token: string): Promise<void> {
   store.set(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: 'lax',
-    secure: false, // 本地 http 服务器；上线换 https 后改为 true
+    secure: await wantsSecure(),
     path: '/',
     maxAge: SESSION_DAYS * 24 * 60 * 60,
   });
@@ -74,7 +93,9 @@ export async function getCurrentUser(): Promise<PublicUser | null> {
     id: user.id,
     username: user.username,
     displayName: user.displayName,
+    email: user.email ?? '',
     role: user.role,
+    status: user.status,
     createdAt: user.createdAt,
   };
 }
@@ -95,5 +116,13 @@ export async function requireAdmin(): Promise<PublicUser | null> {
 }
 
 export function toPublicUser(u: User): PublicUser {
-  return { id: u.id, username: u.username, displayName: u.displayName, role: u.role, createdAt: u.createdAt };
+  return {
+    id: u.id,
+    username: u.username,
+    displayName: u.displayName,
+    email: u.email ?? '',
+    role: u.role,
+    status: u.status,
+    createdAt: u.createdAt,
+  };
 }

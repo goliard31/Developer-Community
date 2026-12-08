@@ -5,6 +5,15 @@ const config: Config = {
     './app/**/*.{ts,tsx}',
     './components/**/*.{ts,tsx}',
   ],
+  // tailwind 会对 @layer components 里的自定义规则做 tree-shaking：
+  // 只要 content 里没出现过这个类名，整条规则就会被丢掉（不是只删工具类）。
+  // 站点按钮是纯 class 体系，新增变体/尺寸必须在这里登记，否则构建产物里直接消失。
+  safelist: [
+    'btn--tertiary',
+    'btn--text',
+    'btn--lg',
+    'btn__icon',
+  ],
   theme: {
     extend: {
       colors: {
@@ -39,6 +48,7 @@ const config: Config = {
       fontFamily: {
         display: ['var(--font-display)', '"Noto Sans SC"', 'system-ui', 'sans-serif'],
         body: ['var(--font-body)', '"Noto Sans SC"', 'system-ui', 'sans-serif'],
+        serif: ['var(--font-serif)', 'Georgia', '"Songti SC"', 'SimSun', 'serif'],
         mono: ['var(--font-mono)', 'ui-monospace', 'Consolas', 'monospace'],
       },
       fontSize: {
@@ -70,6 +80,8 @@ const config: Config = {
       screens: {
         tablet: '48em',
         desktop: '62em',
+        // 宽屏：详情页文档站三栏（左导航 / 主体 / 本篇内容）
+        wide: '80em',
       },
       keyframes: {
         'hero-float': {
@@ -84,6 +96,7 @@ const config: Config = {
       animation: {
         'hero-float': 'hero-float 5s ease-in-out infinite',
         'fade-in': 'fade-in .4s ease-out both',
+        'fade-in-slow': 'fade-in .7s ease-out both',
       },
     },
   },

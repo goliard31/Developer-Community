@@ -24,10 +24,15 @@ export default async function AdminPage() {
       id: u.id,
       username: u.username,
       displayName: u.displayName,
+      email: u.email ?? '',
       role: u.role,
+      status: (u.status ?? 'approved') as 'pending' | 'approved' | 'rejected',
+      reviewedAt: u.reviewedAt ?? null,
       createdAt: u.createdAt,
       projectCount: db.projects.filter((p) => p.ownerId === u.id).length,
     }));
+
+  const pendingCount = users.filter((u) => u.status === 'pending').length;
 
   const projects = db.projects
     .slice()
@@ -40,7 +45,7 @@ export default async function AdminPage() {
           <span className="eyebrow">管理后台</span>
           <h1 className="section__title">站点管理</h1>
           <p className="section__sub">
-            管理用户与项目。项目置顶、删除等操作会立即写入本地数据文件 data/db.json。
+            管理用户与项目。新注册用户需在此审核通过后才能登录；项目置顶、删除等操作会立即写入本地数据文件 data/db.json。
           </p>
         </div>
 
@@ -48,6 +53,10 @@ export default async function AdminPage() {
           <div className="stat-card">
             <div className="stat-card__num">{db.users.length}</div>
             <div className="stat-card__label">用户</div>
+          </div>
+          <div className="stat-card">
+            <div className="stat-card__num">{pendingCount}</div>
+            <div className="stat-card__label">待审核用户</div>
           </div>
           <div className="stat-card">
             <div className="stat-card__num">{db.projects.length}</div>
@@ -72,17 +81,19 @@ export default async function AdminPage() {
             <h2 className="repo-panel__title">项目管理</h2>
             <span className="file-meta">置顶项目显示在最前</span>
           </div>
-          <table className="file-table">
-            <thead>
-              <tr>
-                <th style={{ width: '32%' }}>项目</th>
-                <th>开发组</th>
-                <th>所有者</th>
-                <th>文件</th>
-                <th>更新时间</th>
-                <th>操作</th>
-              </tr>
-            </thead>
+          {/* .table-scroll：卡片 overflow-hidden 会裁掉超宽表格最右的「操作」列 */}
+          <div className="table-scroll">
+            <table className="file-table file-table--compact">
+              <thead>
+                <tr>
+                  <th style={{ width: '32%' }}>项目</th>
+                  <th>开发组</th>
+                  <th>所有者</th>
+                  <th>文件</th>
+                  <th>更新时间</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
             <tbody>
               {projects.map((p) => (
                 <tr key={p.id}>
@@ -113,7 +124,8 @@ export default async function AdminPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+            </table>
+          </div>
           {projects.length === 0 && <p className="empty-note m-5">还没有任何项目。</p>}
         </div>
       </div>

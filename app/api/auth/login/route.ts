@@ -24,6 +24,20 @@ export async function POST(req: Request) {
   if (!user) return fail();
   if (!verifyPassword(password, user.salt, user.passwordHash)) return fail();
 
+  // 审核状态：待审核 / 已拒绝的账号不能登录
+  if (user.status === 'pending') {
+    return NextResponse.json(
+      { error: '账号正在等待管理员审核，通过后才能登录', status: 'pending' },
+      { status: 403 },
+    );
+  }
+  if (user.status === 'rejected') {
+    return NextResponse.json(
+      { error: '账号审核未通过，如有疑问请联系管理员', status: 'rejected' },
+      { status: 403 },
+    );
+  }
+
   const { token } = createSession(user.id);
   const res = NextResponse.json({
     ok: true,

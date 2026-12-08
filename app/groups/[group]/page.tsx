@@ -20,7 +20,17 @@ export default async function GroupPage({ params }: { params: Promise<{ group: s
   const db = readDb();
   const all = db.projects
     .filter((p) => p.group === group.key)
-    .sort((a, b) => (a.pinned === b.pinned ? b.updatedAt.localeCompare(a.updatedAt) : a.pinned ? -1 : 1));
+    .sort((a, b) => (a.pinned === b.pinned ? b.updatedAt.localeCompare(a.updatedAt) : a.pinned ? -1 : 1))
+    .map((p) => ({
+      id: p.id,
+      title: p.title,
+      description: p.description,
+      tags: p.tags,
+      cover: p.cover,
+      pinned: p.pinned,
+      ownerName: p.ownerName,
+      files: p.files.map((f) => ({ size: f.size })),
+    }));
   const pinned = all.filter((p) => p.pinned);
   const rest = all.filter((p) => !p.pinned);
 
@@ -52,7 +62,7 @@ export default async function GroupPage({ params }: { params: Promise<{ group: s
       <section className="section">
         <div className="shell-inner">
           {/* 置顶项目区：置顶卡片与普通项目卡片同样式，可多个 */}
-          <div className="section__head">
+          <div className="section__head" data-reveal>
             <span className="eyebrow">置顶项目</span>
             <h2 className="section__title">置顶项目区</h2>
             <p className="section__sub">由管理员置顶，样式与普通项目卡片一致。</p>
@@ -60,11 +70,11 @@ export default async function GroupPage({ params }: { params: Promise<{ group: s
           {pinned.length === 0 ? (
             <p className="empty-note">暂无置顶项目。</p>
           ) : (
-            <div className="project-grid">{pinned.map((p) => renderCard(p, true))}</div>
+            <div className="project-grid stagger">{pinned.map((p) => renderCard(p, true))}</div>
           )}
 
           {/* 项目列表区 */}
-          <div className="section__head" style={{ marginTop: '3rem' }}>
+          <div className="section__head" data-reveal style={{ marginTop: '3rem' }}>
             <span className="eyebrow">项目列表</span>
             <h2 className="section__title">项目列表区</h2>
           </div>
@@ -74,7 +84,7 @@ export default async function GroupPage({ params }: { params: Promise<{ group: s
               <Link href="/upload">「上传项目」</Link>即可添加。
             </p>
           ) : (
-            <div className="project-grid">{rest.map((p) => renderCard(p, false))}</div>
+            <div className="project-grid stagger">{rest.map((p) => renderCard(p, false))}</div>
           )}
         </div>
       </section>
@@ -88,6 +98,7 @@ function renderCard(
     title: string;
     description: string;
     tags: string[];
+    cover?: string;
     pinned: boolean;
     ownerName: string;
     files: { size: number }[];
@@ -99,7 +110,12 @@ function renderCard(
     <Link key={p.id} href={`/projects/${p.id}`} className="project-card">
       <span className="project-card__cover">
         {pinned && <span className="pin-badge">置顶</span>}
-        <span className="cover-empty">项目封面（占位）</span>
+        {p.cover ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img className="cover-img" src={`/api/files/${p.id}/${p.cover}`} alt="" loading="lazy" />
+        ) : (
+          <span className="cover-empty">项目封面（占位）</span>
+        )}
       </span>
       <span className="project-card__body">
         <span className="project-card__title">{p.title}</span>

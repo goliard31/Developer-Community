@@ -67,7 +67,7 @@ export default async function BlobPage({
           </div>
 
           {meta?.kind === 'markdown' && (
-            <MarkdownBody projectId={project.id} abs={abs} />
+            <MarkdownBody projectId={project.id} abs={abs} relative={relative} />
           )}
           {meta?.kind === 'image' && (
             <div className="card media-view">
@@ -100,9 +100,18 @@ export default async function BlobPage({
   );
 }
 
-function MarkdownBody({ projectId, abs }: { projectId: string; abs: string }) {
+function MarkdownBody({
+  projectId,
+  abs,
+  relative,
+}: {
+  projectId: string;
+  abs: string;
+  relative: string;
+}) {
   const md = fs.readFileSync(abs, 'utf8');
-  const html = renderMarkdown(md);
+  const baseDir = relative.includes('/') ? relative.slice(0, relative.lastIndexOf('/')) : '';
+  const html = renderMarkdown(md, { projectId, baseDir });
   return (
     <article className="card">
       <div className="repo-panel__head">
@@ -115,8 +124,7 @@ function MarkdownBody({ projectId, abs }: { projectId: string; abs: string }) {
         dangerouslySetInnerHTML={{ __html: html }}
       />
       <div className="px-6 pb-6 text-xs text-muted">
-        图片等相对资源若指向项目内文件，请确认路径与项目目录结构一致。
-        <span className="ml-1">（项目 ID：{projectId}）</span>
+        文中的相对路径图片与链接已按项目目录结构解析，指向项目内对应文件。
       </div>
     </article>
   );
