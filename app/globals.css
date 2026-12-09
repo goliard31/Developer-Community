@@ -81,7 +81,7 @@ body {
     font-size: 0.9375rem;
     font-weight: 700;
   }
-  .site-logo__mark { @apply w-9 h-9 rounded-md shrink-0; }
+  .site-logo__mark { @apply w-9 h-9 rounded-md shrink-0 bg-white object-cover; }
 
   /* ---------- 按钮：有手感的实体材质（2026.11.24 重做） ----------
      设计目标：冷静、精确，像 Lumno 与 Cloudflare 后台那样；只用中性灰，不带品牌色；
@@ -353,9 +353,6 @@ body {
   .hero__title { @apply font-display font-black text-4xl tablet:text-5xl leading-[1.1] tracking-tight m-0; text-shadow: 2px 2px 4px var(--color-purple-700); }
   .hero__desc { @apply mt-5 mx-auto max-w-[60ch] text-lg tablet:text-xl text-[#b4a9df]; }
   .hero__buttons { @apply mt-8 flex flex-wrap justify-center gap-3; }
-  .hero__logos { @apply mt-14 flex flex-wrap items-center justify-center gap-x-8 gap-y-4; }
-  .hero__logo-item { @apply font-display font-bold text-lg text-white/70; }
-  .hero__logos-note { @apply w-full text-xs text-white/50 mt-1; }
   .hero__icons { @apply absolute inset-0 pointer-events-none; }
   .hero__blob { @apply absolute w-40 h-40 rounded-full blur-3xl opacity-60; }
   .hero__blob--1 { @apply left-[8%] top-[20%] bg-accent-blue/40; }

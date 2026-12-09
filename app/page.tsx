@@ -63,13 +63,6 @@ export default async function HomePage() {
             社区项目站集中展示项目组、研发组、设计组的项目。注册登录后即可上传自己的项目，
             在网页里直接查看代码、Markdown 图文与视频。
           </p>
-          <div className="hero__logos animate-fade-in-slow" style={{ animationDelay: '360ms' }}>
-            <span className="hero__logo-item">合作机构 Logo（占位）</span>
-            <span className="hero__logo-item">合作机构 Logo（占位）</span>
-            <span className="hero__logo-item">合作机构 Logo（占位）</span>
-            <span className="hero__logo-item">合作机构 Logo（占位）</span>
-            <span className="hero__logos-note">Logo 图片待提供，此处为占位</span>
-          </div>
         </div>
       </section>
 

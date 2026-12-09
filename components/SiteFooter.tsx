@@ -12,19 +12,15 @@ export function SiteFooter({ user }: { user: PublicUser | null }) {
         <div className="site-footer__top">
           <div className="site-footer__brand">
             <Link href="/" className="site-footer__logo" aria-label="社区项目站 · 首页">
-              <svg className="site-logo__mark" viewBox="0 0 40 40" aria-hidden="true">
-                <defs>
-                  <linearGradient id="footerLogoGradient" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0" stopColor="#7b5fe2" />
-                    <stop offset="1" stopColor="#503281" />
-                  </linearGradient>
-                </defs>
-                <rect x="1" y="1" width="38" height="38" rx="11" fill="url(#footerLogoGradient)" />
-                <path
-                  d="M12 12h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H20l-5 4v-4h-3a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z"
-                  fill="#fff"
-                />
-              </svg>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                className="site-logo__mark"
+                src="/media/logo-mark.png"
+                alt=""
+                width={36}
+                height={36}
+                draggable={false}
+              />
               <span>社区项目站</span>
             </Link>
             <p className="site-footer__tagline">

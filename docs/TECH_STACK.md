@@ -669,3 +669,16 @@ web-app/
 | 为什么不用 19rem | 19rem 会让登录态 2 字段的空隙从 77px 涨到 85px，视觉更散，而 2px 的按钮差不可感知；自检断言用 ≤3px 容差 |
 | 测量教训 | 跨页比较按钮位置必须用「相对外框 `.fx-shell` 的偏移」（`btnRect.top - shellRect.top`），不能用文档坐标——前面点面板滑杆时 Playwright 会自动滚动页面，`window.scrollY` 会把两侧测量值污染成 35px 假差异 |
 | 验证 | `shot-login-layout.mjs`（channel:'msedge'）新增 12 项断言共 70 项，本地与公网均 ALL_LOGIN_LAYOUT_OK；四套 e2e 全绿 |
+
+## 5.17 品牌 logo 资源的实现约束（2026.12.09）
+
+| 事项 | 结论 |
+| --- | --- |
+| 原始素材 | 用户上传 `Huli.png`（783×767，水彩狐狸 + 蓝色电路线，白底**不透明**）→ 存为 `public/media/logo-huli.png` |
+| 导航 / 页脚用整幅缩放图 | 用户 2026.12.09 定稿：导航与页脚一律用**整幅** `public/media/logo-mark.png` 缩放，不用头部特写。因此尺寸抬到 34px（`.card-nav__logo .site-logo__mark`）/ 36px（页脚），低于 30px 整幅会糊成灰雾 |
+| 头部特写仅留作备用 | `public/media/logo-head.png` 由脚本裁出（原图 x 25.5%~62.5%、y 2.5%~40%，补方 256px），目前只用于 `app/icon.png` / `app/apple-icon.png` 这类 16~32px 场景 |
+| 首屏不放 logo | 用户 2026.12.09 明确「首屏不要放logo」：`app/page.tsx` 已删掉整个 `.hero__logos` 区块（含原四个「合作机构 Logo（占位）」文本），`.hero__logo-badge` 相关 CSS 一并移除，首屏只剩 `hero__title` 与 `hero__desc`（没有任何按钮与 logo） |
+| favicon | App Router 文件约定：`app/icon.png`(256) 自动产出 `/icon.png`，`app/apple-icon.png`(180) 产出 `/apple-icon.png`；**不要**再写 `metadata.icons` 覆盖它 |
+| 生成脚本 | `scripts/make-logo-icons.py`（Pillow，读 `logo-huli.png` 出 `logo-head.png` / `icon.png` / `apple-icon.png`），换裁切框后重跑即可 |
+| CSS 约束 | `.site-logo__mark` 必须带 `bg-white object-cover`（素材白底，去掉底色会在深色页头上露馅）；`.card-nav__logo .site-logo__mark` 从 24px 抬到 30px，否则 60px 顶栏里狐狸辨识不出 |
+| 为什么不用 next/image | 512px 静态 PNG 不需要优化管线；`card-nav.css` 直接给 `.site-logo__mark` 写死宽高，`next/image` 的 fill/尺寸约束反而打架 |

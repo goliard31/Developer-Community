@@ -464,8 +464,9 @@
 }
 
 .card-nav__logo .site-logo__mark {
-  height: 24px;
-  width: 24px;
+  /* 用整幅缩放图后 24px 太糊，抬到 34px（顶栏 60px，仍留出上下呼吸） */
+  height: 34px;
+  width: 34px;
 }
 
 /* CTA：与 .btn--primary 同一组紫（面 #8b6df8 → #503281，边 #4a3574） */

@@ -25,23 +25,19 @@ const TOP_BAR_HEIGHT = 60;
 
 const LOGOUT_LABEL = '退出登录';
 
-/** 本站 logo：渐变圆角方块 + 站点名，与页脚共用 .site-logo__mark */
+/** 本站 logo：上传的狐狸水彩标记 + 站点名，与页脚共用 .site-logo__mark */
 function SiteLogo() {
   return (
     <>
-      <svg className="site-logo__mark" viewBox="0 0 40 40" aria-hidden="true">
-        <defs>
-          <linearGradient id="logoGradient" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#7b5fe2" />
-            <stop offset="1" stopColor="#503281" />
-          </linearGradient>
-        </defs>
-        <rect x="1" y="1" width="38" height="38" rx="11" fill="url(#logoGradient)" />
-        <path
-          d="M12 12h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H20l-5 4v-4h-3a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z"
-          fill="#fff"
-        />
-      </svg>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        className="site-logo__mark"
+        src="/media/logo-mark.png"
+        alt=""
+        width={36}
+        height={36}
+        draggable={false}
+      />
       <span className="site-top__name">社区项目站</span>
     </>
   );
